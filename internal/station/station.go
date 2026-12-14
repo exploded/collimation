@@ -57,8 +57,10 @@ func (j *Job) Running() bool { return j != nil && !j.Done }
 
 // Station holds the workflow state.
 type Station struct {
-	Q   *db.Queries
-	Cfg analysis.Config
+	Q *db.Queries
+	// cfg is the analysis config from the Rig page; read it with Cfg().
+	cfg   analysis.Config
+	cfgMu sync.RWMutex
 	// NewClient builds the N.I.N.A. client; replaced in tests.
 	NewClient func(Settings) *nina.Client
 
@@ -78,7 +80,7 @@ type Station struct {
 func New(conn *sql.DB, cfg analysis.Config) *Station {
 	return &Station{
 		Q:   db.New(conn),
-		Cfg: cfg,
+		cfg: cfg,
 		NewClient: func(s Settings) *nina.Client {
 			return nina.New(s.NinaHost, s.NinaPort)
 		},
@@ -347,7 +349,7 @@ func (s *Station) measureBoth(ctx context.Context, p progress, kind string) (int
 		return 0, nil, err
 	}
 	p.Step("Analysing %d frames", len(paths))
-	cfg := s.Cfg
+	cfg := s.Cfg()
 	cfg.FocusPos = focus
 	res, err := analysis.Analyze(ctx, paths, cfg, func(m string) { p.Note("Analysing: %s", m) })
 	if err != nil {
@@ -542,7 +544,7 @@ func (s *Station) suggest(ctx context.Context, cur db.Measurement, cal collim.Ca
 	if !haveCal {
 		return nil
 	}
-	t, ok := nextTurns(cal, collim.Vec{X: cur.ComaX, Y: cur.ComaY}, set, s.Cfg)
+	t, ok := nextTurns(cal, collim.Vec{X: cur.ComaX, Y: cur.ComaY}, set, s.Cfg())
 	if !ok {
 		return nil
 	}
@@ -559,7 +561,7 @@ func (s *Station) suggest(ctx context.Context, cur db.Measurement, cal collim.Ca
 func (s *Station) learn(ctx context.Context, cal *collim.Calibration, t collim.Turns, obs, sh collim.Vec, hasShift bool, source string) error {
 	updated := false
 	if hasShift {
-		if k := analysis.ComaPerShift(s.Cfg); collim.Agrees(obs, sh, k) {
+		if k := analysis.ComaPerShift(s.Cfg()); collim.Agrees(obs, sh, k) {
 			obs = collim.FromShift(sh, k)
 		}
 		updated = cal.UpdateShift(t, sh, 0.5)
@@ -782,7 +784,7 @@ func (s *Station) Runs(dir string) ([]analysis.Run, error) {
 	}
 	var infos []analysis.FrameInfo
 	for _, f := range files {
-		fi, err := analysis.ReadInfo(f, s.Cfg)
+		fi, err := analysis.ReadInfo(f, s.Cfg())
 		if err != nil {
 			continue
 		}
@@ -807,7 +809,7 @@ func (s *Station) AnalyseRun(dir string, index int) error {
 			paths = append(paths, f.Path)
 		}
 		p.Step("Analysing %d frames", len(paths))
-		res, err := analysis.Analyze(ctx, paths, s.Cfg, func(m string) { p.Note("Analysing: %s", m) })
+		res, err := analysis.Analyze(ctx, paths, s.Cfg(), func(m string) { p.Note("Analysing: %s", m) })
 		if err != nil {
 			return err
 		}

@@ -10,7 +10,7 @@ import (
 
 // Best focus a + εx·x + εy·y + c·r² sampled on a 3×3 grid comes back.
 func TestDeriveTilt(t *testing.T) {
-	cfg := DefaultConfig()
+	cfg := at12Config()
 	res := &Result{NRatio: 3.79, Sides: make([]SideSummary, 2), Infos: []FrameInfo{{W: 6248, H: 4176}}}
 	ex, ey, curv := 2.0, -1.2, 0.3 // mrad, mrad, µm/mm²
 	umPerPx := res.NRatio * cfg.PixelUM
@@ -40,7 +40,7 @@ func TestPupilRoundTrip(t *testing.T) {
 	if testing.Short() {
 		t.Skip("slow")
 	}
-	cfg := DefaultConfig()
+	cfg := at12Config()
 	nRatio := 3.79
 	F, R := nRatio*cfg.ApertureMM, cfg.ApertureMM/2
 	kGeo := cfg.SecondaryHeightMM / (F * R)

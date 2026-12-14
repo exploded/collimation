@@ -20,7 +20,7 @@ func TestSept28(t *testing.T) {
 	}
 	run := func(pattern string, focus int) *Result {
 		files, _ := filepath.Glob(filepath.Join(dir, pattern))
-		cfg := DefaultConfig()
+		cfg := at12Config()
 		cfg.FocusPos = focus
 		t0 := time.Now()
 		res, err := Analyze(context.Background(), files, cfg, nil)
