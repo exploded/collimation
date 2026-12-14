@@ -211,6 +211,8 @@ func (s *Server) routes() {
 	s.mux.HandleFunc("POST /setup", s.setupSave)
 	s.mux.HandleFunc("POST /setup/test", s.setupTest)
 	s.mux.HandleFunc("POST /setup/focus", s.setupFocus)
+	s.mux.HandleFunc("GET /rig", s.rig)
+	s.mux.HandleFunc("POST /rig", s.rigSave)
 }
 
 func cacheStatic(h http.Handler) http.Handler {

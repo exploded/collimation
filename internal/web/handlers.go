@@ -277,10 +277,10 @@ func (s *Server) result(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	v := ResultView{M: m, Res: s.st.Result(id), Err: axisErr(m.ComaErr, s.st.Cfg)}
-	v.Balance = balanceView(m, v.Res, s.st.Cfg)
+	v := ResultView{M: m, Res: s.st.Result(id), Err: axisErr(m.ComaErr, s.st.Cfg())}
+	v.Balance = balanceView(m, v.Res, s.st.Cfg())
 	if v.Res != nil && len(v.Res.Regions) > 0 {
-		n := s.st.Cfg.Regions
+		n := s.st.Cfg().Regions
 		v.Regions = make([][]analysis.RegionResult, n)
 		for _, g := range v.Res.Regions {
 			v.Regions[g.Row] = append(v.Regions[g.Row], g)
@@ -464,4 +464,95 @@ func (s *Server) setupFocus(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Data = SetupView{Set: set, Saved: p.Msg == ""}
 	s.render(w, r, "setup", "setupform", p)
+}
+
+// ---- Rig ----
+
+// RigView is the rig picker and the form for one rig.
+type RigView struct {
+	Rigs      []station.Rig
+	Active    int // slot of the active rig
+	Rig       station.Rig
+	Saved     bool
+	Activated bool
+	Default   station.Rig
+	// Derived values, from the rig shown.
+	CornerTolUM, DesignOffsetMM, HalfDiagMM float64
+}
+
+func (s *Server) rigView(ctx context.Context, slot int) (RigView, error) {
+	rigs, active, err := station.LoadRigs(ctx, s.st.Q)
+	if err != nil {
+		return RigView{}, err
+	}
+	if slot < 1 || slot > len(rigs) {
+		slot = active
+	}
+	return withRig(RigView{Rigs: rigs, Active: active}, rigs[slot-1]), nil
+}
+
+// withRig shows r in the form (it may hold unsaved, refused values).
+func withRig(v RigView, r station.Rig) RigView {
+	c := r.Config()
+	v.Rig, v.Default = r, station.DefaultRigSlot(r.Slot)
+	v.CornerTolUM, v.DesignOffsetMM, v.HalfDiagMM = c.CornerTolUM(), c.DesignOffsetMM(), c.HalfDiagMM()
+	return v
+}
+
+func (s *Server) rig(w http.ResponseWriter, r *http.Request) {
+	slot, _ := strconv.Atoi(r.URL.Query().Get("slot"))
+	v, err := s.rigView(r.Context(), slot)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	s.render(w, r, "rig", "rigpanel", Page{Title: "Rig", Nav: "setup", Data: v})
+}
+
+// rigSave saves the rig in the form's slot; with activate=1 it also makes it
+// the active rig, with reset=1 it puts back the defaults (keeping the name).
+func (s *Server) rigSave(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	r.ParseForm()
+	slot, _ := strconv.Atoi(r.PostForm.Get("slot"))
+	rg, err := station.LoadRigSlot(ctx, s.st.Q, slot)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	p := Page{Title: "Rig", Nav: "setup"}
+	if r.PostForm.Get("reset") != "" {
+		name := rg.Name
+		rg = station.DefaultRigSlot(slot)
+		rg.Name = name
+	} else if err := rg.Apply(func(k string) (string, bool) {
+		v, ok := r.PostForm[k]
+		if !ok || len(v) == 0 {
+			return "", false
+		}
+		return v[0], true
+	}); err != nil {
+		p.Msg = err.Error()
+	}
+	activate := r.PostForm.Get("activate") != ""
+	if p.Msg == "" {
+		if err := s.st.SaveRig(ctx, rg); err != nil {
+			p.Msg = err.Error()
+		} else if activate {
+			if err := s.st.SetActiveRig(ctx, slot); err != nil {
+				p.Msg = err.Error()
+			}
+		}
+	}
+	v, err := s.rigView(ctx, slot)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	v = withRig(v, rg) // keep refused values in the form
+	v.Saved = p.Msg == ""
+	v.Activated = v.Saved && activate
+	p.Data = v
+	w.Header().Set("HX-Push-Url", fmt.Sprintf("/rig?slot=%d", slot))
+	s.render(w, r, "rig", "rigpanel", p)
 }

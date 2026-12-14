@@ -107,7 +107,7 @@ func (s *Station) StartLive() error {
 			return err
 		}
 		s.mu.Lock()
-		s.live = &Live{Running: true, Status: LiveStarting, Updated: time.Now(), cfg: s.Cfg}
+		s.live = &Live{Running: true, Status: LiveStarting, Updated: time.Now(), cfg: s.Cfg()}
 		shared := s.shared
 		s.mu.Unlock()
 		defer func() {
@@ -127,7 +127,7 @@ func (s *Station) StartLive() error {
 		if err := moveFocuser(ctx, c, pos); err != nil {
 			return err
 		}
-		cfg := s.Cfg
+		cfg := s.Cfg()
 		var dir string
 		for n := 1; ; n++ {
 			p.Step("Live frame %d: exposing %.0f s", n, set.LiveExposureS)

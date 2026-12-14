@@ -23,33 +23,87 @@ type Config struct {
 	ApertureMM    float64 // clear aperture (mm)
 	FocalMM       float64 // system focal length (mm); 0 = FOCALLEN from the header
 	PrimaryFRatio float64 // primary f-ratio used for coma → decentre
-	StepUM        float64 // focuser travel per step (µm), first guess only
-	FocusPos      int     // best-focus position; 0 = work it out
-	Sat           float64 // saturation level (ADU)
-	MaxStars      int     // per frame
-	Regions       int     // region grid is Regions × Regions
+	// CorrectorFactor is the corrector's focal-length factor (system/primary
+	// focal length); 0 = 0.95.
+	CorrectorFactor float64
+	StepUM          float64 // focuser travel per step (µm), first guess only
+	FocusPos        int     // best-focus position; 0 = work it out
+	Sat             float64 // saturation level (ADU)
+	MaxStars        int     // per frame
+	Regions         int     // region grid is Regions × Regions
 
 	// Tube geometry for the mirror-balance analysis (assumed, not measured).
 	SecondaryHeightMM  float64 // primary face to secondary centre, u
 	SecondaryToFocusMM float64 // secondary centre to focus, d
+	SecondaryMinorMM   float64 // secondary minor axis (mm)
+
+	SensorW, SensorH int     // sensor size (px)
+	WavelengthNM     float64 // for the critical focus zone
 }
 
-// DefaultConfig is the AT12IN (305 mm f/4 primary, Wynne corrector) with an
-// ASI2600MM (3.76 µm pixels).
+// DefaultConfig is the AT12IN (305 mm f/4 primary, Wynne corrector, 1156 mm
+// system as in the FOCALLEN header) with an ASI2600MM (3.76 µm pixels) and
+// a ZWO EAF. It is stored as rig 1 on first start; the Rig tab changes it.
 func DefaultConfig() Config {
 	return Config{
-		PixelUM:       3.76,
-		ApertureMM:    305,
-		FocalMM:       0,
-		PrimaryFRatio: 4.0,
-		StepUM:        3.36,
-		Sat:           60000,
-		MaxStars:      400,
-		Regions:       3,
+		PixelUM:         3.76,
+		ApertureMM:      305,
+		FocalMM:         1156,
+		PrimaryFRatio:   4.0,
+		CorrectorFactor: 1156.0 / 1220.0, // 0.948
+		StepUM:          3.36,
+		Sat:             60000,
+		MaxStars:        400,
+		Regions:         3,
 
 		SecondaryHeightMM:  925,
 		SecondaryToFocusMM: 275,
+		SecondaryMinorMM:   101.6, // 4" secondary
+
+		SensorW:      6248,
+		SensorH:      4176,
+		WavelengthNM: 656, // Hα
 	}
+}
+
+// SystemFocalMM is the system focal length: FocalMM, or the primary's focal
+// length times the corrector factor if it is not set.
+func (c Config) SystemFocalMM() float64 {
+	if c.FocalMM > 0 {
+		return c.FocalMM
+	}
+	k := c.CorrectorFactor
+	if k == 0 {
+		k = 0.95
+	}
+	return c.PrimaryFRatio * c.ApertureMM * k
+}
+
+// HalfSensorMM is half the sensor's width and height (mm).
+func (c Config) HalfSensorMM() (w, h float64) {
+	return float64(c.SensorW) * c.PixelUM / 2000, float64(c.SensorH) * c.PixelUM / 2000
+}
+
+// HalfDiagMM is half the sensor diagonal (mm).
+func (c Config) HalfDiagMM() float64 {
+	w, h := c.HalfSensorMM()
+	return math.Hypot(w, h)
+}
+
+// CornerTolUM is half the critical focus zone 4.88·λ·N² (µm) at the system
+// focal ratio: how far a corner may sit from best focus.
+func (c Config) CornerTolUM() float64 {
+	n := c.SystemFocalMM() / c.ApertureMM
+	return 4.88 * c.WavelengthNM * 1e-3 * n * n / 2
+}
+
+// DesignOffsetMM is the secondary's design offset, minor axis / (4·N) with N
+// the primary's focal ratio.
+func (c Config) DesignOffsetMM() float64 {
+	if c.PrimaryFRatio == 0 {
+		return 0
+	}
+	return c.SecondaryMinorMM / (4 * c.PrimaryFRatio)
 }
 
 // FRatio returns the system focal ratio, using the header focal length if the
@@ -57,7 +111,7 @@ func DefaultConfig() Config {
 func (c Config) FRatio(h fits.Header) float64 {
 	f := c.FocalMM
 	if f == 0 {
-		f = h.Float("FOCALLEN", 1156)
+		f = h.Float("FOCALLEN", c.SystemFocalMM())
 	}
 	return f / c.ApertureMM
 }

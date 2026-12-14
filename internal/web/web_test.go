@@ -58,7 +58,7 @@ func TestPagesRender(t *testing.T) {
 	if body := get("/nina/status", true); !strings.Contains(body, "not reachable") {
 		t.Errorf("status light: %s", body)
 	}
-	pages := []string{"/", "/station", "/calibrate", "/calibrate/panel", "/analyse", "/history", "/setup"}
+	pages := []string{"/", "/station", "/calibrate", "/calibrate/panel", "/analyse", "/history", "/setup", "/rig"}
 	check := func(state string) {
 		for _, p := range pages {
 			for _, h := range []bool{false, true} {
@@ -107,4 +107,36 @@ func TestPagesRender(t *testing.T) {
 		t.Fatal(err)
 	}
 	check("wizard")
+
+	// Saving the active rig changes the config every calculation uses.
+	post := func(vals map[string][]string) string {
+		t.Helper()
+		resp, err := http.PostForm(ts.URL+"/rig", vals)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		b, _ := io.ReadAll(resp.Body)
+		if resp.StatusCode != 200 {
+			t.Errorf("POST /rig: %d %s", resp.StatusCode, b)
+		}
+		return string(b)
+	}
+	post(map[string][]string{"slot": {"1"}, "rig_primary_focal_mm": {"630"}, "rig_secondary_height_mm": {"420"}, "rig_secondary_to_focus_mm": {"210"}, "rig_system_focal_mm": {"600"}, "rig_aperture_mm": {"150"}})
+	if c := st.Cfg(); c.FocalMM != 600 || c.ApertureMM != 150 {
+		t.Errorf("after saving the rig: focal %v, aperture %v; want 600, 150", c.FocalMM, c.ApertureMM)
+	}
+	// Renaming rig 3 and making it active.
+	body = post(map[string][]string{"slot": {"3"}, "rig_name": {"Dob 8"}, "rig_aperture_mm": {"203"}, "activate": {"1"}})
+	if !strings.Contains(body, "Dob 8 is now the active rig") {
+		t.Errorf("activating rig 3: %s", body)
+	}
+	if c := st.Cfg(); c.ApertureMM != 203 {
+		t.Errorf("after activating rig 3: aperture %v, want 203", c.ApertureMM)
+	}
+	for _, p := range []string{"/rig?slot=1", "/rig?slot=2", "/rig?slot=3", "/rig?slot=9"} {
+		if body := get(p, false); !strings.Contains(body, "Dob 8") {
+			t.Errorf("%s does not list rig 3 by name", p)
+		}
+	}
 }

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -65,6 +66,9 @@ func serve() error {
 	defer conn.Close()
 
 	st := station.New(conn, analysis.DefaultConfig())
+	if err := st.LoadRig(context.Background()); err != nil {
+		return fmt.Errorf("loading the rig: %w", err)
+	}
 	srv, err := web.New(st)
 	if err != nil {
 		return err

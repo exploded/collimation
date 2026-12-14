@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/exploded/collimation/internal/analysis"
+	"github.com/exploded/collimation/internal/db"
+	"github.com/exploded/collimation/internal/station"
 )
 
 // runAnalyse is the hidden `collimation analyse` subcommand used for testing.
@@ -32,7 +34,7 @@ func runAnalyse(args []string) error {
 	if len(files) == 0 {
 		return fmt.Errorf("no FITS files given")
 	}
-	cfg := analysis.DefaultConfig()
+	cfg := rigConfig()
 	cfg.FocusPos = *focus
 	groups := [][]string{files}
 	if *split {
@@ -155,4 +157,24 @@ func writeTriptych(path string, stack, mdl []float64, n int) error {
 	}
 	defer f.Close()
 	return png.Encode(f, img)
+}
+
+// rigConfig is the rig stored by the web UI, if its database exists, or
+// the defaults.
+func rigConfig() analysis.Config {
+	path := envOr("COLLIM_DB", filepath.Join(appDir(), "collimation.db"))
+	if _, err := os.Stat(path); err != nil {
+		return analysis.DefaultConfig()
+	}
+	conn, err := db.Open(path)
+	if err != nil {
+		return analysis.DefaultConfig()
+	}
+	defer conn.Close()
+	r, err := station.LoadRig(context.Background(), db.New(conn))
+	if err != nil {
+		return analysis.DefaultConfig()
+	}
+	fmt.Println("Rig from", path)
+	return r.Config()
 }

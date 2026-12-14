@@ -8,6 +8,14 @@
 </nav>
 {{end}}
 
+{{/* Sub-tabs of the Setup page. Data: the active one, "setup" or "rig". */}}
+{{define "setuptabs"}}
+<nav class="subtabs" aria-label="Setup sections">
+  <a href="/setup" class="{{if eq . "setup"}}on{{end}}"{{if eq . "setup"}} aria-current="page"{{end}}>Setup</a>
+  <a href="/rig" class="{{if eq . "rig"}}on{{end}}"{{if eq . "rig"}} aria-current="page"{{end}}>Rig</a>
+</nav>
+{{end}}
+
 {{define "steps"}}
 <ol class="steps">
   {{range .Steps}}

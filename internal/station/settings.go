@@ -48,16 +48,17 @@ func DefaultSettings() Settings {
 	}
 }
 
-type field struct {
+// field maps one struct value to a settings key, for Settings and Rig.
+type field[T any] struct {
 	key string
-	get func(*Settings) string
-	set func(*Settings, string) error
+	get func(*T) string
+	set func(*T, string) error
 }
 
-func intField(key string, p func(*Settings) *int) field {
-	return field{key,
-		func(s *Settings) string { return strconv.Itoa(*p(s)) },
-		func(s *Settings, v string) error {
+func intField[T any](key string, p func(*T) *int) field[T] {
+	return field[T]{key,
+		func(s *T) string { return strconv.Itoa(*p(s)) },
+		func(s *T, v string) error {
 			n, err := strconv.Atoi(strings.TrimSpace(v))
 			if err != nil {
 				return fmt.Errorf("%s: %q is not a whole number", key, v)
@@ -67,11 +68,11 @@ func intField(key string, p func(*Settings) *int) field {
 		}}
 }
 
-func floatField(key string, p func(*Settings) *float64) field {
-	return field{key,
-		func(s *Settings) string { return strconv.FormatFloat(*p(s), 'f', -1, 64) },
-		func(s *Settings, v string) error {
-			f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+func floatField[T any](key string, p func(*T) *float64) field[T] {
+	return field[T]{key,
+		func(s *T) string { return strconv.FormatFloat(*p(s), 'f', -1, 64) },
+		func(s *T, v string) error {
+			f, err := strconv.ParseFloat(strings.TrimSpace(strings.ReplaceAll(v, ",", ".")), 64)
 			if err != nil {
 				return fmt.Errorf("%s: %q is not a number", key, v)
 			}
@@ -80,13 +81,13 @@ func floatField(key string, p func(*Settings) *float64) field {
 		}}
 }
 
-func strField(key string, p func(*Settings) *string) field {
-	return field{key,
-		func(s *Settings) string { return *p(s) },
-		func(s *Settings, v string) error { *p(s) = strings.TrimSpace(v); return nil }}
+func strField[T any](key string, p func(*T) *string) field[T] {
+	return field[T]{key,
+		func(s *T) string { return *p(s) },
+		func(s *T, v string) error { *p(s) = strings.TrimSpace(v); return nil }}
 }
 
-var fields = []field{
+var fields = []field[Settings]{
 	strField("nina_host", func(s *Settings) *string { return &s.NinaHost }),
 	intField("nina_port", func(s *Settings) *int { return &s.NinaPort }),
 	intField("focus_pos", func(s *Settings) *int { return &s.FocusPos }),

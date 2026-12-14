@@ -93,6 +93,57 @@ b { color: var(--ink); font-weight: 600; }
 }
 .tabs a:hover { background: var(--panel); color: var(--ink); }
 .tabs a.on { color: var(--accent); background: var(--accent-soft); }
+/* Sub-tabs inside a page (Setup | Rig) */
+.subtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 20px; }
+.subtabs a {
+  font-family: var(--display); font-size: .95rem; letter-spacing: .04em;
+  color: var(--ink-2); text-decoration: none; white-space: nowrap;
+  padding: 10px 16px; min-height: 44px; display: flex; align-items: center;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+}
+.subtabs a:hover { color: var(--ink); }
+.subtabs a.on { color: var(--accent); border-bottom-color: var(--accent); }
+/* Rig page: rig picker */
+.rigpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 18px; }
+.rigpick a { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-height: 44px;
+  border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--panel);
+  color: var(--ink-2); text-decoration: none; position: relative; }
+.rigpick a:hover { color: var(--ink); border-color: var(--dim); }
+.rigpick a.on { border-color: var(--accent); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
+.rigpick .rp-name { font-family: var(--display); font-size: 1.05rem; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 56px; }
+.rigpick .rp-sum { font-size: .8rem; color: var(--dim); }
+.rigpick .rp-badge { position: absolute; top: 10px; right: 10px; font: 600 .7rem var(--display); letter-spacing: .06em;
+  text-transform: uppercase; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 2px 8px; }
+@media (max-width: 640px) { .rigpick { grid-template-columns: 1fr; } }
+/* Rig page: tube sketch */
+.rigsketch { margin: 0 0 16px; }
+.rigsketch svg { display: block; width: 100%; max-width: 600px; height: auto; margin: 0 auto; }
+.rigsketch figcaption { color: var(--dim); font-size: .8rem; text-align: center; margin-top: 6px; }
+.rigsketch .rs-tube { fill: none; stroke: var(--line-2); stroke-width: 2; }
+.rigsketch .rs-axis { fill: none; stroke: var(--dim); stroke-width: 1; stroke-dasharray: 6 4; }
+.rigsketch .rs-cone { fill: var(--accent); fill-opacity: .08; stroke: var(--accent); stroke-opacity: .35; stroke-width: 1; }
+.rigsketch .rs-mirror { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
+.rigsketch .rs-mirror-fill { fill: var(--line-2); stroke: var(--ink); stroke-width: 2; }
+.rigsketch .rs-sensor { stroke: var(--ink-2); stroke-width: 3; }
+.rigsketch .rs-ext { fill: none; stroke: var(--dim); stroke-width: 1; }
+.rigsketch .rs-dim { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.rigsketch .rs-head { fill: var(--accent); }
+.rigsketch .rs-ghost { fill: none; stroke: var(--accent); stroke-opacity: .35; stroke-width: 1; stroke-dasharray: 3 3; }
+.rigsketch .rs-cone2 { fill: var(--accent); fill-opacity: .22; stroke: var(--accent); stroke-width: 1.2; }
+.rigsketch .rs-equiv { fill: none; stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.rigsketch .rs-lens { fill: var(--line-2); stroke: var(--ink); stroke-width: 2; }
+.rigsketch .rs-chip { fill: var(--line); stroke: var(--ink-2); stroke-width: 2; }
+.rigsketch .rs-grid { fill: var(--line); stroke: var(--line-2); stroke-width: 1.5; }
+.rigsketch .rs-pix { fill: var(--accent); fill-opacity: .5; stroke: var(--accent); stroke-width: 1.5; }
+.rigsketch .rs-star { fill: var(--accent); fill-opacity: .15; stroke: var(--ink); stroke-width: 2; }
+.rigsketch .rs-satl { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.rigsketch .rs-zone { fill: var(--accent); fill-opacity: .25; stroke: var(--accent); stroke-width: 1; }
+.rigsketch .rs-donut { fill: var(--ink-2); }
+.rigsketch .rs-hole { fill: var(--panel); }
+.rigsketch .rs-ruler { fill: none; stroke: var(--ink-2); stroke-width: 1.2; }
+.rigsketch text { font-family: var(--display); fill: var(--ink-2); }
+.rigsketch .rs-lab { font-size: 12px; fill: var(--dim); }
+.rigsketch .rs-key { font-size: 18px; font-weight: 600; fill: var(--accent); }
 /* N.I.N.A. status light */
 .nina-light { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px;
   border: 1px solid var(--line-2); border-radius: 999px; text-decoration: none; color: var(--ink-2);

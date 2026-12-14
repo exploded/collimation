@@ -8,17 +8,6 @@ import (
 	"github.com/exploded/collimation/internal/db"
 )
 
-// Tilt tolerance: the critical focus zone 4.88·λ·N² is 46 µm deep in Hα at
-// f/3.8, so ±23 µm about best focus. The corners of the ASI2600 (14.1 mm
-// half-diagonal) stay inside it below about 1.6 mrad.
-const (
-	cornerTolUM    = 23
-	halfDiagMM     = 14.1
-	halfWidthMM    = 6248 * 3.76 / 2000
-	halfHeightMM   = 4176 * 3.76 / 2000
-	designOffsetMM = 6.35 // 4" secondary at f/4: minor axis / (4·N)
-)
-
 // BalanceView says whether the mirrors are fighting each other.
 type BalanceView struct {
 	// Focal-plane tilt.
@@ -64,7 +53,9 @@ func balanceView(m db.Measurement, res *analysis.Result, cfg analysis.Config) *B
 		b.Tilt = true
 		b.TiltMag = math.Hypot(m.TiltX, m.TiltY)
 		b.TiltErr = m.TiltErr
-		b.CornerUM = b.TiltMag * halfDiagMM
+		cornerTolUM := cfg.CornerTolUM()
+		halfW, halfH := cfg.HalfSensorMM()
+		b.CornerUM = b.TiltMag * cfg.HalfDiagMM()
 		f := cfg.PrimaryFRatio * cfg.ApertureMM
 		d := cfg.SecondaryToFocusMM
 		b.SecondaryMrad = b.TiltMag / (2 * (1 - d/f))
@@ -73,8 +64,8 @@ func balanceView(m db.Measurement, res *analysis.Result, cfg analysis.Config) *B
 		if res != nil {
 			b.CornerUM = res.Tilt.CornerUM
 		}
-		b.AcrossX = across(m.TiltX, 2*halfWidthMM, m.StepUm, "right", "left")
-		b.AcrossY = across(m.TiltY, 2*halfHeightMM, m.StepUm, "bottom", "top")
+		b.AcrossX = across(m.TiltX, 2*halfW, m.StepUm, "right", "left")
+		b.AcrossY = across(m.TiltY, 2*halfH, m.StepUm, "bottom", "top")
 		switch {
 		case b.TiltMag < math.Max(1, 2*m.TiltErr):
 			b.Level = "ok"
@@ -88,14 +79,14 @@ func balanceView(m db.Measurement, res *analysis.Result, cfg analysis.Config) *B
 				b.SecondaryMrad, b.PrimaryMrad)
 		default:
 			b.Level = "bad"
-			b.Verdict = fmt.Sprintf("The focal plane is tilted: the worst corner is %.0f µm out of focus, outside the ±%d µm critical focus zone.", b.CornerUM, cornerTolUM)
+			b.Verdict = fmt.Sprintf("The focal plane is tilted: the worst corner is %.0f µm out of focus, outside the ±%.0f µm critical focus zone.", b.CornerUM, cornerTolUM)
 			b.Detail = fmt.Sprintf("If the tilt comes from the mirrors, the secondary is about %.1f mrad off and the primary has been pulled about %.1f mrad to compensate. Tilt the secondary to level the focus, then re-null coma with the primary. That gives a flat field even if the tilt is in the camera or corrector.",
 				b.SecondaryMrad, b.PrimaryMrad)
 		}
 	}
 	if m.PupilErrMm > 0 {
 		b.Pupil = true
-		b.Design = designOffsetMM
+		b.Design = cfg.DesignOffsetMM()
 		b.ErrMM = m.PupilErrMm
 		b.PupilRough = m.PupilRough != 0
 		if res != nil {

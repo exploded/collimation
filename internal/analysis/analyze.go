@@ -407,10 +407,14 @@ func cropToCommonSize(cs []*donut.Cutout, n int) []*donut.Cutout {
 
 // ComaToAxisMM converts coma (px) into where the primary's axis lands on the
 // sensor (mm from centre). The axis lies opposite the flare direction:
-// δ ≈ 16·N²·c / 0.95, with N the primary's focal ratio and c the sagittal
-// coma radius.
+// δ ≈ 16·N²·c / k, with N the primary's focal ratio, c the sagittal coma
+// radius and k the corrector factor (default 0.95).
 func ComaToAxisMM(cx, cy float64, cfg Config) (float64, float64) {
-	f := 16 * cfg.PrimaryFRatio * cfg.PrimaryFRatio / 0.95 * cfg.PixelUM * 1e-3
+	k := cfg.CorrectorFactor
+	if k == 0 {
+		k = 0.95
+	}
+	f := 16 * cfg.PrimaryFRatio * cfg.PrimaryFRatio / k * cfg.PixelUM * 1e-3
 	return -cx * f, -cy * f
 }
 
@@ -420,10 +424,7 @@ func ComaToAxisMM(cx, cy float64, cfg Config) (float64, float64) {
 // way to the shift. On 5 Oct 2026 the screw turns gave 1/494 to 1/543,
 // against 1/511 from this.
 func ComaPerShift(cfg Config) float64 {
-	F := cfg.FocalMM
-	if F == 0 {
-		F = 1156
-	}
+	F := cfg.SystemFocalMM()
 	mmPerShiftPx := cfg.PrimaryFRatio * cfg.ApertureMM / (2 * F) * cfg.PixelUM * 1e-3
 	mmPerComaPx, _ := ComaToAxisMM(-1, 0, cfg)
 	return mmPerShiftPx / mmPerComaPx

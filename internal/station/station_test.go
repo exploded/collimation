@@ -236,7 +236,7 @@ func TestWizardReplay(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("no valid calibration: %v", err)
 	}
-	k := analysis.ComaPerShift(st.Cfg)
+	k := analysis.ComaPerShift(st.Cfg())
 	for i, sh := range []collim.Vec{steps[1].shift, steps[3].shift} {
 		want := collim.FromShift(sh, k).Scale(0.5)
 		if d := cal.Coma[i].Sub(want).Len(); d > 1e-3 {

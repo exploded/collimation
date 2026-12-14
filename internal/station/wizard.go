@@ -150,7 +150,7 @@ func (s *Station) wizardSave(ctx context.Context, w *Wizard, stage int) error {
 	if err != nil {
 		return err
 	}
-	k := analysis.ComaPerShift(s.Cfg)
+	k := analysis.ComaPerShift(s.Cfg())
 	var cal collim.Calibration
 	for i := 0; i < stage-1; i++ {
 		a, err := s.Q.GetMeasurement(ctx, w.from(i))

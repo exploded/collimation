@@ -1,0 +1,278 @@
+{{define "content"}}
+<div class="narrow">
+  <h1>Setup</h1>
+  {{template "setuptabs" "rig"}}
+  <p class="muted">Up to {{len .Data.Rigs}} telescope, camera and focuser combinations. Every measurement and calculation uses the active rig; a change applies to the next measurement.</p>
+  {{template "rigpanel" .}}
+</div>
+{{end}}
+
+{{define "rigpanel"}}{{with .Data}}
+<div id="rigpanel">
+  <nav class="rigpick" aria-label="Rigs">
+    {{range .Rigs}}
+    <a href="/rig?slot={{.Slot}}" class="{{if eq .Slot $.Data.Rig.Slot}}on{{end}}"{{if eq .Slot $.Data.Rig.Slot}} aria-current="page"{{end}}
+       hx-get="/rig?slot={{.Slot}}" hx-target="#rigpanel" hx-swap="outerHTML" hx-push-url="true">
+      <span class="rp-name">{{.Name}}</span>
+      <span class="rp-sum">{{f0 .ApertureMM}} mm · f/{{f1 .SystemFRatio}} · {{.PixelUM}} µm</span>
+      {{if eq .Slot $.Data.Active}}<span class="rp-badge">Active</span>{{end}}
+    </a>
+    {{end}}
+  </nav>
+  {{template "rigform" $}}
+</div>
+{{end}}{{end}}
+
+{{define "rigform"}}{{with .Data}}
+<form id="rigform" class="setup" hx-post="/rig" hx-target="#rigpanel" hx-swap="outerHTML">
+  {{if $.Msg}}<div class="alert" role="alert">{{$.Msg}}</div>{{end}}
+  {{if .Activated}}<div class="alert ok" role="status">Saved. {{.Rig.Name}} is now the active rig.</div>
+  {{else if .Saved}}<div class="alert ok" role="status">Saved.</div>{{end}}
+  <input type="hidden" name="slot" value="{{.Rig.Slot}}">
+
+  <fieldset>
+    <legend>Rig {{.Rig.Slot}}</legend>
+    <div class="grid2">
+      <label>Name<input name="rig_name" value="{{.Rig.Name}}" maxlength="40" spellcheck="false">
+        <small>{{if eq .Rig.Slot .Active}}The active rig: every measurement uses it.{{else}}Not active. Save and make active to measure with it.{{end}}</small></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Telescope</legend>
+    <figure class="rigsketch">
+      <svg viewBox="0 0 600 240" role="img" aria-labelledby="rs-tel-t">
+        <title id="rs-tel-t">The light path unfolded, without the secondary: aperture D across the primary, primary focal length f from the primary to its own focus, and the system focal length F with the corrector, the distance at which the final light cone is as wide as the aperture.</title>
+        <defs>
+          <marker id="rs-arr-t" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 1 L9 5 L0 9 z" class="rs-head"/>
+          </marker>
+        </defs>
+        <path class="rs-axis" d="M20 110 H580"/>
+        <!-- primary cone to the corrector, then on to the primary's own focus -->
+        <path class="rs-cone" d="M40 50 L440 100 L440 120 L40 170 Z"/>
+        <path class="rs-ghost" d="M440 100 L520 110 L440 120"/>
+        <!-- system cone after the corrector, and its equivalent extended back -->
+        <path class="rs-cone2" d="M440 100 L512 110 L440 120 Z"/>
+        <path class="rs-equiv" d="M80 50 L440 100 M80 170 L440 120"/>
+        <path class="rs-mirror" d="M44 48 Q36 110 44 172"/>
+        <ellipse class="rs-lens" cx="440" cy="110" rx="5" ry="22"/>
+        <path class="rs-sensor" d="M512 98 V122"/>
+        <text x="50" y="40" class="rs-lab">primary</text>
+        <text x="440" y="150" class="rs-lab" text-anchor="middle">corrector</text>
+        <text x="520" y="138" class="rs-lab">focus</text>
+        <text x="528" y="88" class="rs-lab">without</text>
+        <text x="528" y="100" class="rs-lab">corrector</text>
+
+        <!-- D -->
+        <path class="rs-ext" d="M34 50 H18 M34 170 H18"/>
+        <path class="rs-dim" d="M24 52 V168" marker-start="url(#rs-arr-t)" marker-end="url(#rs-arr-t)"/>
+        <text x="4" y="116" class="rs-key">D</text>
+        <!-- f -->
+        <path class="rs-ext" d="M40 174 V212 M520 114 V212"/>
+        <path class="rs-dim" d="M42 204 H518" marker-start="url(#rs-arr-t)" marker-end="url(#rs-arr-t)"/>
+        <text x="280" y="226" class="rs-key" text-anchor="middle">f</text>
+        <text x="280" y="238" class="rs-lab" text-anchor="middle">primary focal length</text>
+        <!-- F -->
+        <path class="rs-ext" d="M80 46 V14 M512 96 V14"/>
+        <path class="rs-dim" d="M82 22 H510" marker-start="url(#rs-arr-t)" marker-end="url(#rs-arr-t)"/>
+        <text x="296" y="16" class="rs-key" text-anchor="middle">F</text>
+        <text x="312" y="16" class="rs-lab">system focal length: the final cone, extended back</text>
+      </svg>
+      <figcaption>Unfolded: the secondary is left out. Corrector factor k = F / f; F sets the image scale (f/{{f2 .Rig.SystemFRatio}}).</figcaption>
+    </figure>
+    <div class="grid2">
+      <label>Aperture, D (mm)<input name="rig_aperture_mm" value="{{.Rig.ApertureMM}}" inputmode="decimal">
+        <small>Default {{.Default.ApertureMM}}</small></label>
+      <label>Primary focal length, f (mm)<input name="rig_primary_focal_mm" value="{{.Rig.PrimaryFocalMM}}" inputmode="decimal">
+        <small>f/{{f2 .Rig.PrimaryFRatio}} · default {{.Default.PrimaryFocalMM}}</small></label>
+      <label>System focal length with corrector, F (mm)<input name="rig_system_focal_mm" value="{{printf "%.1f" .Rig.SystemFocalMM}}" inputmode="decimal">
+        <small>f/{{f2 .Rig.SystemFRatio}} · default {{printf "%.1f" .Default.SystemFocalMM}}</small></label>
+      <label>or coma corrector factor, k<input name="rig_corrector_factor" value="{{printf "%.4f" .Rig.CorrectorFactor}}" inputmode="decimal">
+        <small>F = f × k; enter either one · default {{printf "%.4f" .Default.CorrectorFactor}}</small></label>
+    </div>
+    <script>
+      // Keep the system focal length and the corrector factor in step while typing.
+      (function () {
+        const f = document.getElementById("rigform");
+        const num = n => parseFloat(f.elements[n].value.replace(",", "."));
+        const prim = "rig_primary_focal_mm", sys = "rig_system_focal_mm", fac = "rig_corrector_factor";
+        f.addEventListener("input", e => {
+          const p = num(prim);
+          if (!(p > 0)) return;
+          if (e.target.name === sys && num(sys) > 0) f.elements[fac].value = (num(sys) / p).toFixed(4);
+          else if ((e.target.name === fac || e.target.name === prim) && num(fac) > 0) f.elements[sys].value = (p * num(fac)).toFixed(1);
+        });
+      })();
+    </script>
+  </fieldset>
+
+  <fieldset>
+    <legend>Secondary and tube</legend>
+    <figure class="rigsketch">
+      <svg viewBox="0 0 600 250" role="img" aria-labelledby="rigsketch-t">
+        <title id="rigsketch-t">Side view of the Newtonian: u runs along the optical axis from the primary's face to the secondary's centre, d from the secondary's centre up to the focus. The secondary's minor axis is its width across the light path.</title>
+        <defs>
+          <marker id="rs-arr-s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 1 L9 5 L0 9 z" class="rs-head"/>
+          </marker>
+        </defs>
+        <!-- tube and focuser -->
+        <path class="rs-tube" d="M30 60 H362 M398 60 H470 M30 160 H470 M30 60 V160"/>
+        <path class="rs-tube" d="M362 60 V28 H398 V60"/>
+        <!-- light cone: primary edges to the secondary, then up to focus -->
+        <path class="rs-cone" d="M44 66 L387.3 102.7 L380 34 L370.9 119.1 L44 154 Z"/>
+        <path class="rs-axis" d="M20 110 H484 M380 110 V20"/>
+        <!-- primary and secondary -->
+        <path class="rs-mirror" d="M44 64 Q36 110 44 156"/>
+        <path class="rs-mirror" d="M365 125 L395 95"/>
+        <!-- sensor at focus -->
+        <path class="rs-sensor" d="M368 34 H392"/>
+        <text x="50" y="50" class="rs-lab">primary</text>
+        <text x="300" y="148" class="rs-lab">secondary</text>
+        <text x="404" y="24" class="rs-lab">focus</text>
+        <text x="466" y="152" class="rs-lab" text-anchor="end">light in ←</text>
+
+        <!-- u: along the axis, below the tube -->
+        <path class="rs-ext" d="M44 158 V206 M380 128 V206"/>
+        <path class="rs-dim" d="M46 198 H378" marker-start="url(#rs-arr-s)" marker-end="url(#rs-arr-s)"/>
+        <text x="212" y="222" class="rs-key" text-anchor="middle">u</text>
+        <text x="212" y="240" class="rs-lab" text-anchor="middle">primary face → secondary centre</text>
+
+        <!-- d: secondary centre up to focus -->
+        <path class="rs-ext" d="M484 110 H508 M394 34 H508"/>
+        <path class="rs-dim" d="M500 108 V36" marker-start="url(#rs-arr-s)" marker-end="url(#rs-arr-s)"/>
+        <text x="510" y="68" class="rs-key">d</text>
+        <text x="510" y="84" class="rs-lab">secondary</text>
+        <text x="510" y="96" class="rs-lab">centre → focus</text>
+
+        <!-- minor axis: the secondary's extent across the light path -->
+        <path class="rs-ext" d="M362 125 H330 M392 95 H330"/>
+        <path class="rs-dim" d="M336 123 V97" marker-start="url(#rs-arr-s)" marker-end="url(#rs-arr-s)"/>
+        <text x="326" y="106" class="rs-key" text-anchor="end">m</text>
+
+        <!-- front view of the secondary -->
+        <g transform="translate(540 190)">
+          <ellipse class="rs-mirror-fill" rx="21" ry="30"/>
+          <path class="rs-dim" d="M-19 0 H19" marker-start="url(#rs-arr-s)" marker-end="url(#rs-arr-s)"/>
+          <text y="48" class="rs-lab" text-anchor="middle">secondary,</text>
+          <text y="60" class="rs-lab" text-anchor="middle">seen from the front</text>
+          <text y="-36" class="rs-key" text-anchor="middle">m</text>
+        </g>
+      </svg>
+      <figcaption>m = minor axis of the secondary. u + d is about the primary's focal length.</figcaption>
+    </figure>
+    <div class="grid2">
+      <label>Secondary minor axis (mm)<input name="rig_secondary_minor_mm" value="{{.Rig.SecondaryMinorMM}}" inputmode="decimal">
+        <small>m in the sketch · design offset {{f1 .DesignOffsetMM}} mm · default {{.Default.SecondaryMinorMM}}</small></label>
+      <label>Primary face to secondary centre, u (mm)<input name="rig_secondary_height_mm" value="{{.Rig.SecondaryHeightMM}}" inputmode="decimal">
+        <small>Default {{.Default.SecondaryHeightMM}}</small></label>
+      <label>Secondary centre to focus, d (mm)<input name="rig_secondary_to_focus_mm" value="{{.Rig.SecondaryToFocusMM}}" inputmode="decimal">
+        <small>u + d ≈ primary focal length · default {{.Default.SecondaryToFocusMM}}</small></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Camera</legend>
+    <figure class="rigsketch">
+      <svg viewBox="0 0 600 230" role="img" aria-labelledby="rs-cam-t">
+        <title id="rs-cam-t">The sensor, W by H pixels, with its half diagonal from the centre to a corner; a magnified corner showing one pixel of size p; and a star profile whose flat top reaches the saturation level.</title>
+        <defs>
+          <marker id="rs-arr-c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 1 L9 5 L0 9 z" class="rs-head"/>
+          </marker>
+        </defs>
+        <rect class="rs-chip" x="40" y="30" width="225" height="150"/>
+        <path class="rs-equiv" d="M152.5 105 L265 30"/>
+        <circle class="rs-head" cx="152.5" cy="105" r="3"/>
+        <text x="208.75" y="67.5" dy="-6" class="rs-lab" text-anchor="middle" transform="rotate(-33.7 208.75 67.5)">½ diagonal</text>
+        <!-- W, H -->
+        <path class="rs-ext" d="M40 184 V208 M265 184 V208"/>
+        <path class="rs-dim" d="M42 200 H263" marker-start="url(#rs-arr-c)" marker-end="url(#rs-arr-c)"/>
+        <text x="152" y="222" class="rs-key" text-anchor="middle">W</text>
+        <path class="rs-ext" d="M36 30 H14 M36 180 H14"/>
+        <path class="rs-dim" d="M22 32 V178" marker-start="url(#rs-arr-c)" marker-end="url(#rs-arr-c)"/>
+        <text x="28" y="110" class="rs-key">H</text>
+        <!-- magnifier -->
+        <rect class="rs-ext" x="245" y="160" width="14" height="14"/>
+        <path class="rs-ext" d="M259 160 L320 40 M259 174 L320 140"/>
+        <g transform="translate(320 40)">
+          <path class="rs-grid" d="M0 0 H100 V100 H0 Z M25 0 V100 M50 0 V100 M75 0 V100 M0 25 H100 M0 50 H100 M0 75 H100"/>
+          <rect class="rs-pix" x="25" y="50" width="25" height="25"/>
+          <path class="rs-dim" d="M26 86 H49" marker-start="url(#rs-arr-c)" marker-end="url(#rs-arr-c)"/>
+          <text x="37.5" y="120" class="rs-key" text-anchor="middle">p</text>
+          <text x="50" y="136" class="rs-lab" text-anchor="middle">pixel size</text>
+        </g>
+        <!-- star profile against saturation -->
+        <g transform="translate(450 30)">
+          <path class="rs-tube" d="M0 150 H140"/>
+          <path class="rs-star" d="M0 148 C40 148 48 40 56 20 H84 C92 40 100 148 140 148"/>
+          <path class="rs-satl" d="M-4 20 H144"/>
+          <text x="70" y="12" class="rs-lab" text-anchor="middle">saturation (ADU)</text>
+          <text x="70" y="170" class="rs-lab" text-anchor="middle">flat-topped stars</text>
+          <text x="70" y="182" class="rs-lab" text-anchor="middle">are skipped</text>
+        </g>
+      </svg>
+      <figcaption>Half diagonal {{f1 .HalfDiagMM}} mm: how far the corners are from the axis.</figcaption>
+    </figure>
+    <div class="grid2">
+      <label>Pixel size, p (µm)<input name="rig_pixel_um" value="{{.Rig.PixelUM}}" inputmode="decimal">
+        <small>Default {{.Default.PixelUM}}</small></label>
+      <label>Saturation (ADU)<input name="rig_sat_adu" value="{{.Rig.SatADU}}" inputmode="decimal">
+        <small>Stars brighter than this are skipped · default {{.Default.SatADU}}</small></label>
+      <label>Sensor width, W (px)<input name="rig_sensor_w" value="{{.Rig.SensorW}}" inputmode="numeric">
+        <small>Default {{.Default.SensorW}}</small></label>
+      <label>Sensor height, H (px)<input name="rig_sensor_h" value="{{.Rig.SensorH}}" inputmode="numeric">
+        <small>Half diagonal {{f1 .HalfDiagMM}} mm · default {{.Default.SensorH}}</small></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Focuser and focus</legend>
+    <figure class="rigsketch">
+      <svg viewBox="0 0 600 250" role="img" aria-labelledby="rs-foc-t">
+        <title id="rs-foc-t">The light cone near focus. The focuser moves the sensor along the axis in steps of s micrometres. Inside and outside focus a star becomes a donut. Around focus lies the critical focus zone, set by the wavelength and the focal ratio.</title>
+        <defs>
+          <marker id="rs-arr-f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0 1 L9 5 L0 9 z" class="rs-head"/>
+          </marker>
+        </defs>
+        <path class="rs-axis" d="M10 110 H590"/>
+        <path class="rs-cone" d="M20 40 L300 110 L20 180 Z"/>
+        <path class="rs-cone" d="M580 40 L300 110 L580 180 Z"/>
+        <rect class="rs-zone" x="288" y="60" width="24" height="100"/>
+        <text x="300" y="52" class="rs-lab" text-anchor="middle">critical focus zone ±{{f0 .CornerTolUM}} µm</text>
+        <path class="rs-sensor" d="M180 72 V148 M420 72 V148"/>
+        <!-- donuts -->
+        <g transform="translate(180 34)"><circle class="rs-donut" r="15"/><circle class="rs-hole" r="5"/></g>
+        <g transform="translate(420 34)"><circle class="rs-donut" r="15"/><circle class="rs-hole" r="5"/></g>
+        <text x="152" y="38" class="rs-lab" text-anchor="end">inside focus</text>
+        <text x="448" y="38" class="rs-lab">outside focus</text>
+        <!-- defocus -->
+        <path class="rs-dim" d="M182 170 H298" marker-start="url(#rs-arr-f)" marker-end="url(#rs-arr-f)"/>
+        <path class="rs-dim" d="M302 170 H418" marker-start="url(#rs-arr-f)" marker-end="url(#rs-arr-f)"/>
+        <path class="rs-ext" d="M180 150 V176 M300 118 V176 M420 150 V176"/>
+        <text x="300" y="190" class="rs-lab" text-anchor="middle">defocus each side = steps × s (Setup)</text>
+        <!-- step ruler -->
+        <path class="rs-ruler" d="M180 214 H420 M180 208 V220 M192 208 V220 M204 208 V220 M216 208 V220 M228 208 V220 M240 208 V220 M252 208 V220 M264 208 V220 M276 208 V220 M288 208 V220 M300 208 V220 M312 208 V220 M324 208 V220 M336 208 V220 M348 208 V220 M360 208 V220 M372 208 V220 M384 208 V220 M396 208 V220 M408 208 V220 M420 208 V220"/>
+        <path class="rs-dim" d="M277 230 H287" marker-start="url(#rs-arr-f)" marker-end="url(#rs-arr-f)"/>
+        <text x="294" y="236" class="rs-key">s</text>
+        <text x="308" y="236" class="rs-lab">= travel per step</text>
+      </svg>
+      <figcaption>The zone is 4.88·λ·N² deep at f/{{f2 .Rig.SystemFRatio}}: corners further out of focus than half of it count as tilted.</figcaption>
+    </figure>
+    <div class="grid2">
+      <label>Travel per step, s (µm)<input name="rig_step_um" value="{{.Rig.StepUM}}" inputmode="decimal">
+        <small>First guess only; each measurement fits its own · default {{.Default.StepUM}}</small></label>
+      <label>Wavelength, λ (nm)<input name="rig_wavelength_nm" value="{{.Rig.WavelengthNM}}" inputmode="decimal">
+        <small>Critical focus zone ±{{f0 .CornerTolUM}} µm · 550 colour/L, 656 Hα · default {{.Default.WavelengthNM}}</small></label>
+    </div>
+  </fieldset>
+
+  <div class="actions sticky">
+    <button class="btn primary" hx-disable="this">Save rig</button>
+    {{if ne .Rig.Slot .Active}}<button class="btn" name="activate" value="1" hx-disable="this">Save and make active</button>{{end}}
+    <button class="btn ghost" name="reset" value="1" hx-confirm="Reset this rig's values to the defaults? The name is kept." hx-disable="this">Reset to defaults</button>
+  </div>
+</form>
+{{end}}{{end}}

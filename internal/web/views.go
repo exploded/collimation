@@ -172,7 +172,7 @@ func (s *Server) stationView(ctx context.Context, msg string) (StationView, erro
 		}
 		trail = trail[:n-1]
 		v.Done = v.Latest.DecentreMm <= set.ToleranceMM
-		v.Accuracy = axisErr(v.Latest.ComaErr, s.st.Cfg)
+		v.Accuracy = axisErr(v.Latest.ComaErr, s.st.Cfg())
 	}
 	if p, err := s.st.Q.GetPendingAdjustment(ctx); err == nil {
 		v.Pending = &p
@@ -208,7 +208,7 @@ func (s *Server) stationView(ctx context.Context, msg string) (StationView, erro
 			c := collim.Vec{X: v.Latest.AxisXMm, Y: v.Latest.AxisYMm}
 			cur = &c
 			if v.Pending != nil && v.Pending.BeforeID == v.Latest.ID {
-				dx, dy := analysis.ComaToAxisMM(v.Pending.PredDcx, v.Pending.PredDcy, s.st.Cfg)
+				dx, dy := analysis.ComaToAxisMM(v.Pending.PredDcx, v.Pending.PredDcy, s.st.Cfg())
 				p := collim.Vec{X: c.X + dx, Y: c.Y + dy}
 				pred = &p
 			}
